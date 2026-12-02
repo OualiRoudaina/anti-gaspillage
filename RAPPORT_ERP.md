@@ -46,7 +46,7 @@ Les champs sont en lecture seule volontairement : seul le calcul de la plateform
 Fichiers : [odoo/addons/lot_waste_risk/](odoo/addons/lot_waste_risk/).
 
 ### e) Plateforme vers Odoo : écriture du risque (ERP10, seconde moitié)
-Le script `sync_risque_odoo.py` lit dans Redis le résultat du calcul de chaque lot, puis l'écrit dans les champs du module par XML-RPC. Pour limiter le nombre d'appels, les lots qui ont exactement les mêmes valeurs sont mis à jour ensemble. Le script peut être relancé sans risque, et un mode `--dry-run` montre ce qui serait écrit sans rien modifier.
+Le script `sync_risque_odoo.py` lit dans Redis le résultat du calcul de chaque lot, puis l'écrit dans les champs du module par XML-RPC. Les lots sont écrits un par un ; un lot dont le nom est ambigu dans Odoo (même numéro pour deux produits) est ignoré et signalé. Le script peut être relancé sans risque, et un mode `--dry-run` montre ce qui serait écrit sans rien modifier.
 
 Il a été exécuté : 150 lots mis à jour dans Odoo. La boucle complète Odoo → Kafka → Spark → Redis → Odoo fonctionne donc.
 
