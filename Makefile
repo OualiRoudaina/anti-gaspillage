@@ -1,4 +1,4 @@
-.PHONY: up down logs ps load bench chaos topics
+.PHONY: up down logs ps load bench chaos topics pipeline
 
 up:
 	docker compose up -d
@@ -15,12 +15,17 @@ ps:
 topics:
 	docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list
 
+# Batch + risque + historique MongoDB + synchro Odoo
+pipeline:
+	python scripts/pipeline_quotidien.py
+
+# Benchmarks et tests de panne (arreter le job de streaming reel avant)
 # A implementer dans les prochaines taches
 load:
 	@echo "TODO : export des lots + generateur de ventes"
 
 bench:
-	@echo "TODO : benchmarks (etape 4)"
+	python scripts/banc_essai.py perf
 
 chaos:
-	@echo "TODO : tests de panne (etape 5)"
+	python scripts/banc_essai.py pannes

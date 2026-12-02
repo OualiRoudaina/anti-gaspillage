@@ -95,12 +95,24 @@ class Simulateur:
         self.lots_par_cle = defaultdict(list)
         for l in sorted(lots, key=lambda l: l.get("date_limite") or "9999"):
             self.lots_par_cle[(l["magasin"], l["produit_ref"])].append(l)
-        refs = {l["produit_ref"] for l in lots}
-        magasins = {l["magasin"] for l in lots}
-        popularite = {r: self.rnd.uniform(0.3, 3.0) for r in refs}   # certains produits se vendent mieux
-        poids_magasin = {m: self.rnd.uniform(0.8, 1.4) for m in magasins}
+        # Demande de chaque (magasin, produit) : proportionnelle au rythme qu'il faudrait pour
+        # écouler ses lots avant leur date limite (stock / jours restants), multipliée par un
+        # aléa. Un facteur < 1 donne un produit qui se vend moins bien que prévu (lots à risque),
+        # un facteur > 1 un produit qui part bien. Sans cela, les stocks (20 à 250 unités) sont
+        # sans rapport avec les ventes et presque tous les lots sortent en risque élevé.
+        maintenant = datetime.now(timezone.utc)
         self.cles = list(self.lots_par_cle)
-        self.poids = [popularite[r] * poids_magasin[m] for m, r in self.cles]
+        self.poids = []
+        for cle in self.cles:
+            besoin = 0.0
+            for l in self.lots_par_cle[cle]:
+                limite = l.get("date_limite")
+                jours = 7.0
+                if limite:
+                    fin = datetime.fromisoformat(limite.replace("Z", "+00:00"))
+                    jours = max((fin - maintenant).total_seconds() / 86400, 1.0)
+                besoin += l["stock_restant"] / jours
+            self.poids.append(besoin * self.rnd.uniform(0.25, 1.5))
 
     def prochaine_vente(self, maintenant):
         maintenant_iso = maintenant.strftime("%Y-%m-%dT%H:%M:%SZ")

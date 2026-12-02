@@ -58,4 +58,28 @@ py scripts/historique_mongo.py --stats
 py scripts/sync_risque_odoo.py
 ```
 
+## Planification
+Les étapes 4 à 6 ci-dessus (batch, historique MongoDB, synchro Odoo) et le recalcul du risque s'enchaînent avec un seul script :
+
+```powershell
+py scripts/pipeline_quotidien.py            # batch -> risque -> historique -> Odoo
+py scripts/pipeline_quotidien.py --dry-run  # affiche les commandes sans les lancer
+```
+
+Un verrou empêche deux exécutions simultanées, l'enchaînement s'arrête à la première étape en échec, et chaque exécution est journalisée dans `logs/`. Le streaming reste lancé à part (étape 2). Pour l'exécuter chaque nuit à 2 h (Windows) :
+
+```powershell
+schtasks /Create /TN "AntiGaspi-Pipeline" /SC DAILY /ST 02:00 /TR "py C:\cheminers\scripts\pipeline_quotidien.py"
+```
+
+## Benchmarks et tests de panne
+Mesures de débit, de latence et de montée en charge, puis arrêt de Redis, Kafka, MongoDB et Spark avec contrôle des ventes perdues ou doublées. Les ventes de test passent par un topic et des lots fictifs à part, supprimés à la fin. Arrêter d'abord le job de streaming réel (deux applications Spark saturent la mémoire du conteneur).
+
+```powershell
+py scripts/banc_essai.py perf      # ou : make bench
+py scripts/banc_essai.py pannes    # ou : make chaos
+py scripts/banc_essai.py pannes --scenarios job redis    # certains scénarios seulement
+```
+Les résultats sont enregistrés dans `logs/` (voir le rapport Big Data, sections 5 et 6).
+
 Tests des fonctions de calcul (sans Docker) : `python -m unittest discover -s tests -v`.
