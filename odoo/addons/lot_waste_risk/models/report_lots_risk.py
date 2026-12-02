@@ -14,8 +14,11 @@ class ReportLotsRisk(models.AbstractModel):
         Sans sélection, le rapport couvre tous les lots à risque élevé ou à surveiller.
         """
         Lot = self.env["stock.lot"]
+        ignores = 0
         if docids:
-            lots = Lot.browse(docids)
+            selection = Lot.browse(docids)
+            lots = selection.filtered("waste_risk_level")
+            ignores = len(selection) - len(lots)
         else:
             lots = Lot.search([("waste_risk_level", "in", ["eleve", "a_surveiller"])])
 
@@ -49,5 +52,6 @@ class ReportLotsRisk(models.AbstractModel):
             "docs": lots,
             "magasins": resultat,
             "total": len(lots),
+            "ignores": ignores,
             "date_edition": fields.Date.context_today(self).strftime("%d/%m/%Y"),
         }

@@ -21,6 +21,10 @@
                         <strong t-out="total"/> lot(s) concerné(s).
                     </p>
 
+                    <p t-if="ignores" class="text-muted">
+                        <span t-out="ignores"/> lot(s) sélectionné(s) sans données de risque ne figurent pas dans ce rapport.
+                    </p>
+
                     <t t-if="not magasins">
                         <p>Aucun lot à risque.</p>
                     </t>

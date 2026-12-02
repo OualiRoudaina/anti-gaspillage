@@ -3,7 +3,7 @@
 
 Lit les hashes Redis `risque:{lot_id}` et écrit dans les champs `waste_*` de `stock.lot`
 (module Odoo `lot_waste_risk`). Les lots sont mis à jour par groupes ayant les mêmes
-valeurs, pour limiter le nombre d'appels XML-RPC. Le script est rejouable.
+valeurs. Un lot dont le nom est ambigu (même nom pour plusieurs produits) est ignoré et signalé. Le script est rejouable.
 
 Utilisation :
     pip install redis
@@ -65,24 +65,30 @@ def lire_redis(client):
 
 
 def synchroniser(odoo, risques):
-    """Écrit les valeurs dans Odoo. Retourne (lots mis à jour, lots introuvables)."""
+    """Écrit les valeurs dans Odoo, lot par lot.
+
+    Retourne (lots mis à jour, lots introuvables, lots ambigus). Un nom de lot qui
+    correspond à plusieurs lots Odoo (même numéro pour deux produits) est ignoré : on ne
+    peut pas savoir lequel est visé par la clé Redis.
+    """
     noms = list(risques)
-    ids = {}
+    par_nom = defaultdict(list)
     for i in range(0, len(noms), TAILLE_LOT):
         lot = noms[i:i + TAILLE_LOT]
         for rec in odoo.call("stock.lot", "search_read", [("name", "in", lot)], fields=["name"]):
-            ids[rec["name"]] = rec["id"]
+            par_nom[rec["name"]].append(rec["id"])
 
-    groupes = defaultdict(list)  # valeurs identiques -> ids, pour un seul write
+    mis_a_jour = 0
     for nom, valeurs in risques.items():
-        if nom in ids:
-            groupes[tuple(sorted(valeurs.items()))].append(ids[nom])
-    for valeurs, liste in groupes.items():
-        for i in range(0, len(liste), TAILLE_LOT):
-            odoo.call("stock.lot", "write", liste[i:i + TAILLE_LOT], dict(valeurs))
+        ids = par_nom.get(nom)
+        if not ids or len(ids) > 1:
+            continue
+        odoo.call("stock.lot", "write", ids, valeurs)
+        mis_a_jour += 1
 
-    introuvables = [n for n in noms if n not in ids]
-    return len(ids), introuvables
+    introuvables = [n for n in noms if n not in par_nom]
+    ambigus = [n for n, ids in par_nom.items() if len(ids) > 1]
+    return mis_a_jour, introuvables, ambigus
 
 
 def main():
@@ -117,8 +123,10 @@ def main():
         if not cfg.get(cle):
             sys.exit(f"{cle} manquant : ajoute-le dans .env")
     odoo = Odoo(cfg["ODOO_URL"], cfg["ODOO_DB"], cfg["ODOO_LOGIN"], cfg["ODOO_PASSWORD"])
-    mis_a_jour, introuvables = synchroniser(odoo, risques)
+    mis_a_jour, introuvables, ambigus = synchroniser(odoo, risques)
     print(f"{mis_a_jour} lots mis à jour dans Odoo")
+    if ambigus:
+        print(f"Attention : {len(ambigus)} noms de lot ambigus ignorés (ex. {ambigus[:3]}).")
     if introuvables:
         print(f"Attention : {len(introuvables)} lots absents d'Odoo (ex. {introuvables[:3]}). "
               "Le module lot_waste_risk est-il installé et le seed exécuté ?")

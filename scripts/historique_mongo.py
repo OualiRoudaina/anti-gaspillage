@@ -91,15 +91,16 @@ def lire_redis(client, maintenant):
             historique.append(doc)
 
     for cle in client.scan_iter(match="vitesse:*", count=500):
-        doc = construire_vitesse(client.hgetall(cle), maintenant)
+        donnees = client.hgetall(cle)
+        doc = construire_vitesse(donnees, maintenant)
         if doc:
             doc["lot_id"] = cle.split(":", 1)[1]
-            doc["produit_ref"] = client.hget(cle, "produit_ref") or ""
-            doc["magasin"] = client.hget(cle, "magasin") or ""
+            doc["produit_ref"] = donnees.get("produit_ref", "")
+            doc["magasin"] = donnees.get("magasin", "")
             par_lot.append(doc)
 
     for cle in client.scan_iter(match="vitesse_pm:*", count=500):
-        _, magasin, produit_ref = cle.split(":", 2)
+        magasin, produit_ref = cle.split(":", 1)[1].rsplit(":", 1)  # le magasin peut contenir « : »
         doc = construire_vitesse(client.hgetall(cle), maintenant)
         if doc:
             doc["magasin"], doc["produit_ref"] = magasin, produit_ref

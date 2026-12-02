@@ -1,6 +1,9 @@
 from odoo import api, fields, models
 
 
+PREFIXE_REMISE = "Appliquer la remise de"
+
+
 class StockLot(models.Model):
     _inherit = "stock.lot"
 
@@ -44,8 +47,14 @@ class StockLot(models.Model):
         for lot in self.filtered(
             lambda l: l.waste_risk_level == "eleve" and l.waste_discount > 0
         ):
-            resume = f"Appliquer la remise de {lot.waste_discount} %"
-            if lot.activity_ids.filtered(lambda a: a.summary == resume):
+            resume = f"{PREFIXE_REMISE} {lot.waste_discount} %"
+            ouvertes = lot.activity_ids.filtered(
+                lambda a: (a.summary or "").startswith(PREFIXE_REMISE)
+            )
+            identiques = ouvertes.filtered(lambda a: a.summary == resume)
+            # Une remise qui a changé remplace l'ancienne activité encore ouverte
+            (ouvertes - identiques).unlink()
+            if identiques:
                 continue
             responsable = lot.product_id.responsible_id or admin
             lot.activity_schedule(
@@ -68,4 +77,13 @@ class StockLot(models.Model):
         lots = self.search(
             [("waste_risk_level", "=", "eleve"), ("waste_discount", ">", 0)]
         )
-        return lots._create_discount_activities()
+        creees = lots._create_discount_activities()
+        # Les lots qui ne sont plus à risque élevé n'ont plus besoin de l'activité
+        obsoletes = self.search([
+            ("activity_ids.summary", "=like", PREFIXE_REMISE + "%"),
+            "|", ("waste_risk_level", "!=", "eleve"), ("waste_discount", "<=", 0),
+        ])
+        obsoletes.activity_ids.filtered(
+            lambda a: (a.summary or "").startswith(PREFIXE_REMISE)
+        ).unlink()
+        return creees
