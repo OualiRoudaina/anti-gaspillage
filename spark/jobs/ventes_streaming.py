@@ -13,7 +13,10 @@ KAFKA = os.environ.get("KAFKA_BOOTSTRAP", "kafka:9092")
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
 REDIS_PASSWORD = os.environ.get("REDIS_PASSWORD") or None
 
-CHECKPOINT = "/data/checkpoints/ventes"
+# Topic et checkpoint modifiables : les benchmarks et tests de panne lisent un topic à part
+# (ventes_bench) pour ne pas mélanger leurs ventes de test à l'historique réel.
+TOPIC_VENTES = os.environ.get("TOPIC_VENTES", "ventes")
+CHECKPOINT = os.environ.get("CHECKPOINT", "/data/checkpoints/ventes")
 TTL_VENTE = 7 * 24 * 3600
 
 
@@ -186,7 +189,7 @@ def main():
     (
         spark.readStream.format("kafka")
         .option("kafka.bootstrap.servers", KAFKA)
-        .option("subscribe", "ventes")
+        .option("subscribe", TOPIC_VENTES)
         .option("startingOffsets", "earliest")
         .option("maxOffsetsPerTrigger", 5000)
         .option("failOnDataLoss", "false")
