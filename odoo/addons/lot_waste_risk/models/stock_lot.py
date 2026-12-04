@@ -32,9 +32,25 @@ class StockLot(models.Model):
     waste_discount = fields.Integer(
         string="Remise recommandée (%)", readonly=True, copy=False
     )
+    waste_currency_id = fields.Many2one(
+        "res.currency", related="company_id.currency_id", string="Devise"
+    )
+    waste_value_at_risk = fields.Monetary(
+        string="Valeur à risque",
+        currency_field="waste_currency_id",
+        compute="_compute_waste_value_at_risk",
+        store=True,
+        help="Invendus projetés multipliés par le prix de vente du produit : "
+             "le chiffre d'affaires qu'on perdrait si rien n'est fait.",
+    )
     waste_risk_updated = fields.Datetime(
         string="Risque mis à jour le", readonly=True, copy=False
     )
+
+    @api.depends("waste_projected_unsold", "product_id.list_price")
+    def _compute_waste_value_at_risk(self):
+        for lot in self:
+            lot.waste_value_at_risk = lot.waste_projected_unsold * lot.product_id.list_price
 
     def _waste_store_manager(self):
         """Responsable du magasin du lot (premier utilisateur actif qui le gère), sinon vide."""

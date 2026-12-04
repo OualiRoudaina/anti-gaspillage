@@ -13,11 +13,12 @@ class TestDroitsParMagasin(TransactionCase):
         cls.wh_a = Warehouse.create({"name": "Test magasin A", "code": "TA"})
         cls.wh_b = Warehouse.create({"name": "Test magasin B", "code": "TB"})
         produit = cls.env["product.product"].create(
-            {"name": "Produit test droits", "is_storable": True, "tracking": "lot"}
+            {"name": "Produit test droits", "is_storable": True, "tracking": "lot", "list_price": 10.0}
         )
         Lot = cls.env["stock.lot"]
         cls.lot_a = Lot.create({"name": "T-LOT-A", "product_id": produit.id, "waste_store": "TA",
-                                "waste_risk_level": "eleve", "waste_discount": 30})
+                                "waste_risk_level": "eleve", "waste_discount": 30,
+                                "waste_projected_unsold": 5})
         cls.lot_b = Lot.create({"name": "T-LOT-B", "product_id": produit.id, "waste_store": "TB",
                                 "waste_risk_level": "faible"})
 

@@ -34,6 +34,7 @@ class ReportLotsRisk(models.AbstractModel):
                 "nom": nom,
                 "nb_eleve": sum(1 for l in triees if l.waste_risk_level == "eleve"),
                 "nb_surveiller": sum(1 for l in triees if l.waste_risk_level == "a_surveiller"),
+                "valeur_totale": sum(l.waste_value_at_risk for l in triees),
                 "lignes": [{
                     "lot": l.name,
                     "produit": l.product_id.display_name,
@@ -41,6 +42,7 @@ class ReportLotsRisk(models.AbstractModel):
                     "niveau_label": NIVEAUX.get(l.waste_risk_level, "-"),
                     "taux": l.waste_risk_rate,
                     "invendus": l.waste_projected_unsold,
+                    "valeur": l.waste_value_at_risk,
                     "jours": l.waste_days_left,
                     "remise": l.waste_discount,
                 } for l in triees],
@@ -52,6 +54,8 @@ class ReportLotsRisk(models.AbstractModel):
             "docs": lots,
             "magasins": resultat,
             "total": len(lots),
+            "valeur_totale": sum(lots.mapped("waste_value_at_risk")),
+            "devise": self.env.company.currency_id,
             "ignores": ignores,
             "date_edition": fields.Date.context_today(self).strftime("%d/%m/%Y"),
         }

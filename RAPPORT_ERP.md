@@ -33,17 +33,42 @@ Le script `export_lots.py` lit le stock et les dates de péremption des lots dan
 Fichier : [scripts/export_lots.py](scripts/export_lots.py).
 
 ### d) Module Odoo `lot_waste_risk` (ERP4, ERP5)
-C'est la partie visible par les utilisateurs. Le module étend le modèle `stock.lot` d'Odoo avec sept champs en lecture seule : niveau de risque (faible, à surveiller, élevé), taux d'invendus projeté, invendus projetés, vitesse de vente, jours restants, remise recommandée et date de mise à jour.
+C'est la partie visible par les utilisateurs. Le module étend le modèle `stock.lot` d'Odoo avec huit champs en lecture seule : niveau de risque (faible, à surveiller, élevé), taux d'invendus projeté, invendus projetés, **valeur à risque en euros**, vitesse de vente, jours restants, remise recommandée et date de mise à jour.
 
 Il ajoute :
 - dans la **liste des lots**, des colonnes de risque et des lignes colorées (rouge pour un risque élevé, orange pour à surveiller) ;
 - dans la **fiche d'un lot**, un onglet « Risque d'invendu » ;
 - des **filtres** « Risque élevé », « À surveiller » et « Lots à risque » ;
-- un menu **Inventaire > Rapports > Risque d'invendu**, avec une vue liste, une vue pivot et un graphique.
+- un menu **Inventaire > Rapports > Risque d'invendu**, avec une vue liste, une vue pivot et un graphique ;
+- un **tableau de bord** (voir ci-dessous).
 
 Les champs sont en lecture seule volontairement : seul le calcul de la plateforme les alimente, pour éviter qu'une saisie manuelle ne contredise le calcul. Le module s'installe sans erreur sur Odoo 18.
 
 Fichiers : [odoo/addons/lot_waste_risk/](odoo/addons/lot_waste_risk/).
+
+### d bis) Valeur à risque et tableau de bord
+**La valeur à risque.** Pour chaque lot, Odoo calcule `invendus projetés × prix de vente du produit`. C'est le chiffre d'affaires qu'on perdrait si rien n'est fait. Un directeur raisonne en euros plus facilement qu'en unités. Le champ est calculé et stocké : il se met à jour quand le calcul de risque change les invendus projetés, ou quand le prix du produit change. On le retrouve dans la liste (avec un total en pied de colonne), la fiche du lot, le pivot, le graphique et le rapport PDF.
+
+**Le tableau de bord** (menu **Anti-gaspillage > Tableau de bord**) propose quatre vues sur les mêmes données :
+- **Kanban** : une colonne par magasin. En tête de chaque colonne, une barre de progression montre la part de lots faibles (vert), à surveiller (orange) et élevés (rouge), avec la valeur à risque cumulée du magasin. Chaque carte affiche le lot, le produit, le niveau, la valeur à risque, le taux d'invendus, les jours restants et la remise recommandée. Les cartes sont triées par valeur décroissante : les pertes les plus coûteuses sont en haut.
+- **Graphique** : valeur à risque par magasin, empilée par niveau de risque.
+- **Pivot** : magasins en lignes, niveaux de risque en colonnes, avec la valeur et les invendus projetés.
+- **Liste** : le détail des lots.
+
+**Chiffres sur les données de démonstration** (150 lots) :
+
+| Magasin | Lots élevés | Valeur à risque, lots élevés | Valeur à risque totale |
+|---|---|---|---|
+| M1 | 13 | 8 219 € | 10 548 € |
+| M2 | 11 | 5 629 € | 7 117 € |
+| M3 | 15 | 5 016 € | 5 905 € |
+| **Total** | **39** | **18 864 €** | **23 571 €** |
+
+Les lots à risque élevé représentent donc environ 80 % de la valeur à risque, alors qu'ils ne sont que 26 % des lots : c'est là qu'une remise rapporte le plus.
+
+**Vérifié.** 7 tests Odoo (calcul, mise à jour quand les invendus ou le prix changent, lot sans invendu, total par magasin, rapport PDF, barre de progression du kanban) et un contrôle sur la base réelle : les quatre vues se chargent, et les totaux par magasin correspondent. **Non vérifié :** l'affichage dans le navigateur (je n'ai pas pu ouvrir Odoo à l'écran). À contrôler une fois avant la soutenance.
+
+**Limite.** La valeur utilise le prix de vente. Une valeur au coût d'achat serait plus juste comptablement, mais le jeu de données ne renseigne pas de coût.
 
 ### e) Plateforme vers Odoo : écriture du risque (ERP10, seconde moitié)
 Le script `sync_risque_odoo.py` lit dans Redis le résultat du calcul de chaque lot, puis l'écrit dans les champs du module par XML-RPC. Les lots sont écrits un par un ; un lot dont le nom est ambigu dans Odoo (même numéro pour deux produits) est ignoré et signalé. Le script peut être relancé sans risque, et un mode `--dry-run` montre ce qui serait écrit sans rien modifier.
@@ -71,7 +96,7 @@ Le module définit quatre profils, regroupés dans la catégorie « Anti-gaspill
 **Comptes de démonstration.** Le script `creer_utilisateurs_odoo.py` crée `resp.m1`, `resp.m2`, `resp.m3`, `direction`, `achats` et `comptable` (suffixe `@antigaspi.local`). Le mot de passe vient de `ODOO_DEMO_PASSWORD` dans `.env`. Le script est rejouable et ne modifie jamais un mot de passe existant.
 
 **Vérifié.**
-- 12 tests automatiques Odoo : un responsable ne lit ni ne modifie le lot d'un autre magasin, les achats et le comptable ne peuvent rien écrire, le rapport PDF se limite aux lots visibles, l'activité de remise va au bon responsable.
+- 12 tests automatiques Odoo sur les droits : un responsable ne lit ni ne modifie le lot d'un autre magasin, les achats et le comptable ne peuvent rien écrire, le rapport PDF se limite aux lots visibles, l'activité de remise va au bon responsable.
 - Essai réel sur la base avec les 6 comptes. `resp.m1`, `resp.m2` et `resp.m3` voient 50 lots chacun, leur magasin uniquement, et la lecture d'un lot d'un autre magasin par son identifiant est refusée. `direction`, `achats` et `comptable` voient les 150 lots, et `achats` et `comptable` n'ont pas le droit d'écrire.
 
 **Limites.** La règle porte sur les lots seulement. Les mouvements de stock et les niveaux de stock par emplacement ne sont pas filtrés par magasin : les restreindre risquerait de bloquer les flux standard d'Odoo (livraisons, réceptions). Un lot reçu n'a pas de magasin avant la prochaine synchronisation du risque : un responsable ne le voit donc qu'après celle-ci.
@@ -90,7 +115,7 @@ Fichiers : [odoo/addons/lot_waste_risk/security/](odoo/addons/lot_waste_risk/sec
 | ERP6 | Rapport QWeb (PDF des lots à risque) | Fait |
 | ERP7 | Tâche planifiée « Appliquer la remise » | Fait : une activité par lot à risque élevé, assignée au responsable du magasin |
 | ERP8 | Groupe dédié, ACL et règles par magasin | Fait (section 2f) |
-| ERP9 | Tests fonctionnels du module | Partiel : 12 tests Odoo sur les droits, aucun sur le calcul de la remise ni les vues |
+| ERP9 | Tests fonctionnels du module | Partiel : 19 tests Odoo (droits et valeur à risque), aucun sur le calcul de la remise |
 | ERP10 | API : lecture des lots et écriture du risque | Fait (lecture et écriture) |
 | ERP11 | Import CSV des produits et des lots | Partiel : CSV générés, import non documenté |
 | ERP12 | Déploiement Docker | Fait |
@@ -103,7 +128,7 @@ Fichiers : [odoo/addons/lot_waste_risk/security/](odoo/addons/lot_waste_risk/sec
 
 | Bloc | Contenu |
 |---|---|
-| Tests | Compléter les tests du module : calcul de la remise, vues, rapport PDF (ERP9). |
+| Tests | Compléter les tests du module : calcul de la remise, affichage des vues (ERP9). |
 | Exploitation | Sauvegarde et restauration, journaux, clé d'API dédiée, HTTPS (ERP13 à ERP15). |
 | Rapprochement | Vérifier que les lots à risque et les stocks sont identiques dans Odoo et la plateforme, écart attendu : 0 (ERP16). |
 | Taxes et import | Ajouter les taxes manquantes et documenter l'import CSV (ERP2, ERP11). |
