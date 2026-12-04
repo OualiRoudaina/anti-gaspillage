@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_stock_lot_waste_purchase,stock.lot achats,stock.model_stock_lot,group_waste_purchase,1,0,0,0
+access_stock_lot_waste_accountant,stock.lot comptable,stock.model_stock_lot,group_waste_accountant,1,0,0,0
+access_stock_quant_waste_purchase,stock.quant achats,stock.model_stock_quant,group_waste_purchase,1,0,0,0
+access_stock_quant_waste_accountant,stock.quant comptable,stock.model_stock_quant,group_waste_accountant,1,0,0,0
+access_stock_warehouse_waste_purchase,stock.warehouse achats,stock.model_stock_warehouse,group_waste_purchase,1,0,0,0
+access_stock_warehouse_waste_accountant,stock.warehouse comptable,stock.model_stock_warehouse,group_waste_accountant,1,0,0,0

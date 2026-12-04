@@ -8,9 +8,13 @@ recommandée. Les valeurs sont écrites par le script scripts/sync_risque_odoo.p
 (Redis -> Odoo, par XML-RPC).
     """,
     "category": "Inventory",
-    "depends": ["stock", "product_expiry"],
+    "depends": ["stock", "product_expiry", "account"],
     "data": [
+        "security/security.xml",
+        "security/ir.model.access.csv",
         "views/stock_lot_views.xml",
+        "views/res_users_views.xml",
+        "views/menus.xml",
         "views/report_lots_risk.xml",
         "views/cron_remise.xml",
     ],
