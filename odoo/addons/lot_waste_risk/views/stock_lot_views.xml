@@ -18,6 +18,7 @@
                        decoration-success="waste_risk_level == 'faible'"
                        optional="show"/>
                 <field name="waste_risk_rate" optional="show"/>
+                <field name="waste_value_at_risk" optional="show" sum="Valeur à risque"/>
                 <field name="waste_discount" optional="show"/>
             </xpath>
         </field>
@@ -38,6 +39,7 @@
                                 <field name="waste_risk_level"/>
                                 <field name="waste_risk_rate"/>
                                 <field name="waste_projected_unsold"/>
+                                <field name="waste_value_at_risk"/>
                                 <field name="waste_discount"/>
                             </group>
                             <group string="Calcul">
@@ -78,28 +80,71 @@
         </field>
     </record>
 
-    <!-- Pivot et graphique -->
+    <!-- Pivot : magasins en lignes, niveaux de risque en colonnes -->
     <record id="view_lot_waste_risk_pivot" model="ir.ui.view">
         <field name="name">stock.lot.pivot.waste.risk</field>
         <field name="model">stock.lot</field>
         <field name="arch" type="xml">
             <pivot string="Risque d'invendu">
-                <field name="waste_risk_level" type="row"/>
-                <field name="product_id" type="col"/>
+                <field name="waste_store" type="row"/>
+                <field name="waste_risk_level" type="col"/>
+                <field name="waste_value_at_risk" type="measure"/>
                 <field name="waste_projected_unsold" type="measure"/>
-                <field name="waste_risk_rate" type="measure"/>
             </pivot>
         </field>
     </record>
 
+    <!-- Graphique : valeur à risque par magasin, empilée par niveau -->
     <record id="view_lot_waste_risk_graph" model="ir.ui.view">
         <field name="name">stock.lot.graph.waste.risk</field>
         <field name="model">stock.lot</field>
         <field name="arch" type="xml">
-            <graph string="Invendus projetés par niveau de risque" type="bar">
+            <graph string="Valeur à risque par magasin" type="bar" stacked="True">
+                <field name="waste_store"/>
                 <field name="waste_risk_level"/>
-                <field name="waste_projected_unsold" type="measure"/>
+                <field name="waste_value_at_risk" type="measure"/>
             </graph>
+        </field>
+    </record>
+
+    <!-- Tableau de bord : une colonne par magasin, barre de progression par niveau de risque
+         avec la valeur à risque cumulée en tête de colonne -->
+    <record id="view_lot_waste_risk_kanban" model="ir.ui.view">
+        <field name="name">stock.lot.kanban.waste.risk</field>
+        <field name="model">stock.lot</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="waste_store" default_order="waste_value_at_risk desc"
+                    create="0" group_create="0" group_edit="0" group_delete="0"
+                    records_draggable="0" class="o_kanban_small_column">
+                <progressbar field="waste_risk_level"
+                             colors='{"faible": "success", "a_surveiller": "warning", "eleve": "danger"}'
+                             sum_field="waste_value_at_risk"/>
+                <field name="waste_risk_level"/>
+                <field name="waste_discount"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <field name="name" class="fw-bold"/>
+                            <field name="waste_risk_level" widget="badge"
+                                   decoration-danger="waste_risk_level == 'eleve'"
+                                   decoration-warning="waste_risk_level == 'a_surveiller'"
+                                   decoration-success="waste_risk_level == 'faible'"/>
+                        </div>
+                        <field name="product_id" class="text-muted"/>
+                        <div class="mt-1">
+                            <field name="waste_value_at_risk" widget="monetary" class="fw-bold"/>
+                            <span class="text-muted"> à risque</span>
+                        </div>
+                        <div class="text-muted small">
+                            <field name="waste_risk_rate"/> % d'invendus,
+                            <field name="waste_days_left"/> j restants
+                        </div>
+                        <div t-if="record.waste_discount.raw_value" class="small">
+                            Remise recommandée : <field name="waste_discount"/> %
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
         </field>
     </record>
 
@@ -107,9 +152,22 @@
     <record id="action_lot_waste_risk" model="ir.actions.act_window">
         <field name="name">Risque d'invendu</field>
         <field name="res_model">stock.lot</field>
-        <field name="view_mode">list,pivot,graph,form</field>
+        <field name="view_mode">list,kanban,pivot,graph,form</field>
         <field name="domain">[('waste_risk_level', '!=', False)]</field>
         <field name="context">{'search_default_waste_at_risk': 1}</field>
+    </record>
+
+    <!-- Tableau de bord : tous les lots suivis, sans filtre par défaut -->
+    <record id="action_waste_dashboard" model="ir.actions.act_window">
+        <field name="name">Tableau de bord anti-gaspillage</field>
+        <field name="res_model">stock.lot</field>
+        <field name="view_mode">kanban,graph,pivot,list</field>
+        <field name="domain">[('waste_risk_level', '!=', False)]</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'kanban', 'view_id': ref('view_lot_waste_risk_kanban')}),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('view_lot_waste_risk_graph')}),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_lot_waste_risk_pivot')}),
+            (0, 0, {'view_mode': 'list'})]"/>
     </record>
 
     <menuitem id="menu_lot_waste_risk"
