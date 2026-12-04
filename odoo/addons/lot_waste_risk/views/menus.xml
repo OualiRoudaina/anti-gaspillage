@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Menu principal : visible des quatre profils, car « Inventaire > Reporting » est réservé
+         aux responsables de stock -->
+    <menuitem id="menu_waste_root"
+              name="Anti-gaspillage"
+              sequence="70"
+              groups="group_waste_store_manager,group_waste_director,group_waste_purchase,group_waste_accountant,stock.group_stock_manager"/>
+    <menuitem id="menu_waste_risk_entry"
+              name="Risque d'invendu"
+              parent="menu_waste_root"
+              action="action_lot_waste_risk"
+              sequence="10"/>
+</odoo>

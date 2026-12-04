@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Catégorie : regroupe les 4 profils dans le formulaire utilisateur -->
+    <record id="module_category_waste" model="ir.module.category">
+        <field name="name">Anti-gaspillage</field>
+        <field name="description">Accès au risque d'invendu des lots, par magasin.</field>
+        <field name="sequence">60</field>
+    </record>
+
+    <!-- Responsable de magasin : voit et traite uniquement les lots de ses magasins -->
+    <record id="group_waste_store_manager" model="res.groups">
+        <field name="name">Responsable de magasin</field>
+        <field name="category_id" ref="module_category_waste"/>
+        <field name="implied_ids" eval="[(4, ref('stock.group_stock_user'))]"/>
+        <field name="comment">Accès limité aux lots des magasins indiqués sur sa fiche utilisateur.</field>
+    </record>
+
+    <!-- Direction : tous les magasins, en lecture et écriture -->
+    <record id="group_waste_director" model="res.groups">
+        <field name="name">Direction (tous les magasins)</field>
+        <field name="category_id" ref="module_category_waste"/>
+        <field name="implied_ids" eval="[(4, ref('stock.group_stock_user'))]"/>
+    </record>
+
+    <!-- Achats : lecture seule, tous les magasins (décisions de commande) -->
+    <record id="group_waste_purchase" model="res.groups">
+        <field name="name">Achats (lecture seule)</field>
+        <field name="category_id" ref="module_category_waste"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+
+    <!-- Comptable : lecture seule, tous les magasins (valorisation des pertes) -->
+    <record id="group_waste_accountant" model="res.groups">
+        <field name="name">Comptable (lecture seule)</field>
+        <field name="category_id" ref="module_category_waste"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user')), (4, ref('account.group_account_readonly'))]"/>
+    </record>
+
+    <!--
+      Règles d'enregistrement sur stock.lot.
+      Les règles des groupes s'additionnent (OU) ; un utilisateur sans règle de groupe n'est pas
+      limité par ce module (administrateur, responsable de stock).
+    -->
+    <record id="rule_lot_store_manager" model="ir.rule">
+        <field name="name">Lots : un responsable ne voit que ses magasins</field>
+        <field name="model_id" ref="stock.model_stock_lot"/>
+        <field name="groups" eval="[(4, ref('group_waste_store_manager'))]"/>
+        <field name="domain_force">[('waste_store', 'in', user.waste_warehouse_ids.mapped('code'))]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+        <!-- Pas de filtre à la création : un lot reçu n'a pas encore de magasin (rempli à la synchro) -->
+        <field name="perm_create" eval="False"/>
+    </record>
+
+    <record id="rule_lot_director" model="ir.rule">
+        <field name="name">Lots : la direction voit tous les magasins</field>
+        <field name="model_id" ref="stock.model_stock_lot"/>
+        <field name="groups" eval="[(4, ref('group_waste_director'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+
+    <!-- Lecture de tous les magasins pour les achats et la comptabilité, y compris
+         quand l'utilisateur cumule avec le profil « Responsable de magasin » -->
+    <record id="rule_lot_read_all" model="ir.rule">
+        <field name="name">Lots : lecture de tous les magasins (achats, comptabilité)</field>
+        <field name="model_id" ref="stock.model_stock_lot"/>
+        <field name="groups" eval="[(4, ref('group_waste_purchase')), (4, ref('group_waste_accountant'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+</odoo>

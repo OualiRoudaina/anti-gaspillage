@@ -82,4 +82,16 @@ py scripts/banc_essai.py pannes --scenarios job redis    # certains scénarios s
 ```
 Les résultats sont enregistrés dans `logs/` (voir le rapport Big Data, sections 5 et 6).
 
+## Droits par magasin (Odoo)
+Le module `lot_waste_risk` définit quatre profils : responsable de magasin (ses lots seulement), direction, achats et comptable (lecture seule). Après une mise à jour du module, créer les comptes de démonstration (mot de passe : `ODOO_DEMO_PASSWORD` dans `.env`) :
+
+```powershell
+docker compose exec odoo odoo -d antigaspi -u lot_waste_risk --stop-after-init   # puis : docker compose restart odoo
+py scripts/creer_utilisateurs_odoo.py        # resp.m1, resp.m2, resp.m3, direction, achats, comptable (@antigaspi.local)
+```
+Tests Odoo du module :
+```powershell
+docker compose exec odoo /entrypoint.sh odoo -d antigaspi -u lot_waste_risk --test-enable --test-tags /lot_waste_risk --stop-after-init --no-http --http-port=8071
+```
+
 Tests des fonctions de calcul (sans Docker) : `python -m unittest discover -s tests -v`.

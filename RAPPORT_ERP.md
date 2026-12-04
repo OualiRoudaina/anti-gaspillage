@@ -52,19 +52,45 @@ Il a été exécuté : 150 lots mis à jour dans Odoo. La boucle complète Odoo 
 
 Fichier : [scripts/sync_risque_odoo.py](scripts/sync_risque_odoo.py).
 
+### f) Droits par magasin (ERP3, ERP8)
+Le module définit quatre profils, regroupés dans la catégorie « Anti-gaspillage » du formulaire utilisateur :
+
+| Profil | Ce qu'il voit | Ce qu'il peut faire |
+|---|---|---|
+| Responsable de magasin | Uniquement les lots de ses magasins | Lire et modifier ces lots |
+| Direction | Tous les magasins | Lire et modifier |
+| Achats | Tous les magasins | Lecture seule |
+| Comptable | Tous les magasins | Lecture seule |
+
+**Comment le magasin est choisi.** Chaque utilisateur a, dans l'onglet « Anti-gaspillage » de sa fiche, une liste de magasins gérés (les entrepôts M1, M2, M3). Une règle d'accès compare le magasin de chaque lot à cette liste. Un responsable sans magasin ne voit aucun lot. Un utilisateur qui cumule deux profils garde l'accès le plus large. Les administrateurs et les responsables de stock ne sont pas limités.
+
+**Un menu à part.** Le menu « Inventaire > Reporting » est réservé aux responsables de stock par Odoo. Le module ajoute donc un menu **Anti-gaspillage > Risque d'invendu**, visible des quatre profils.
+
+**Lien avec la remise.** L'activité « Appliquer la remise » d'un lot est maintenant assignée au responsable de son magasin (à défaut, au responsable du produit, puis à l'administrateur).
+
+**Comptes de démonstration.** Le script `creer_utilisateurs_odoo.py` crée `resp.m1`, `resp.m2`, `resp.m3`, `direction`, `achats` et `comptable` (suffixe `@antigaspi.local`). Le mot de passe vient de `ODOO_DEMO_PASSWORD` dans `.env`. Le script est rejouable et ne modifie jamais un mot de passe existant.
+
+**Vérifié.**
+- 12 tests automatiques Odoo : un responsable ne lit ni ne modifie le lot d'un autre magasin, les achats et le comptable ne peuvent rien écrire, le rapport PDF se limite aux lots visibles, l'activité de remise va au bon responsable.
+- Essai réel sur la base avec les 6 comptes. `resp.m1`, `resp.m2` et `resp.m3` voient 50 lots chacun, leur magasin uniquement, et la lecture d'un lot d'un autre magasin par son identifiant est refusée. `direction`, `achats` et `comptable` voient les 150 lots, et `achats` et `comptable` n'ont pas le droit d'écrire.
+
+**Limites.** La règle porte sur les lots seulement. Les mouvements de stock et les niveaux de stock par emplacement ne sont pas filtrés par magasin : les restreindre risquerait de bloquer les flux standard d'Odoo (livraisons, réceptions). Un lot reçu n'a pas de magasin avant la prochaine synchronisation du risque : un responsable ne le voit donc qu'après celle-ci.
+
+Fichiers : [odoo/addons/lot_waste_risk/security/](odoo/addons/lot_waste_risk/security/), [odoo/addons/lot_waste_risk/tests/](odoo/addons/lot_waste_risk/tests/), [scripts/creer_utilisateurs_odoo.py](scripts/creer_utilisateurs_odoo.py).
+
 ## 3. Exigences du cahier des charges
 
 | Réf. | Exigence | Statut |
 |---|---|---|
 | ERP1 | Modules installés | Fait par script |
 | ERP2 | 1 société, 3 magasins, 30 produits, 150 lots, taxes | Fait, sauf les taxes |
-| ERP3 | Droits : groupes responsable de magasin, achats, comptable | À faire |
+| ERP3 | Droits : groupes responsable de magasin, achats, comptable | Fait (section 2f) |
 | ERP4 | Vues pivot et graphiques | Fait (liste, pivot, graphique) |
 | ERP5 | Modèle `stock.lot` étendu et vues sur mesure | Fait |
-| ERP6 | Rapport QWeb (PDF des lots à risque) | À faire |
-| ERP7 | Tâche planifiée « Appliquer la remise » | À faire |
-| ERP8 | Groupe dédié, ACL et règles par magasin | À faire |
-| ERP9 | Tests fonctionnels du module | À faire |
+| ERP6 | Rapport QWeb (PDF des lots à risque) | Fait |
+| ERP7 | Tâche planifiée « Appliquer la remise » | Fait : une activité par lot à risque élevé, assignée au responsable du magasin |
+| ERP8 | Groupe dédié, ACL et règles par magasin | Fait (section 2f) |
+| ERP9 | Tests fonctionnels du module | Partiel : 12 tests Odoo sur les droits, aucun sur le calcul de la remise ni les vues |
 | ERP10 | API : lecture des lots et écriture du risque | Fait (lecture et écriture) |
 | ERP11 | Import CSV des produits et des lots | Partiel : CSV générés, import non documenté |
 | ERP12 | Déploiement Docker | Fait |
@@ -77,9 +103,7 @@ Fichier : [scripts/sync_risque_odoo.py](scripts/sync_risque_odoo.py).
 
 | Bloc | Contenu |
 |---|---|
-| Remise et rapport | Tâche planifiée qui applique la remise recommandée aux lots à risque élevé (ERP7), et rapport PDF des lots à risque par magasin (ERP6). |
-| Droits | Groupes d'utilisateurs et règles pour que chaque responsable ne voie que son magasin (ERP3, ERP8). |
-| Tests | Tests fonctionnels du module (ERP9). |
+| Tests | Compléter les tests du module : calcul de la remise, vues, rapport PDF (ERP9). |
 | Exploitation | Sauvegarde et restauration, journaux, clé d'API dédiée, HTTPS (ERP13 à ERP15). |
 | Rapprochement | Vérifier que les lots à risque et les stocks sont identiques dans Odoo et la plateforme, écart attendu : 0 (ERP16). |
 | Taxes et import | Ajouter les taxes manquantes et documenter l'import CSV (ERP2, ERP11). |

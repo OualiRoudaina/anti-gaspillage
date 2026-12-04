@@ -36,6 +36,18 @@ class StockLot(models.Model):
         string="Risque mis à jour le", readonly=True, copy=False
     )
 
+    def _waste_store_manager(self):
+        """Responsable du magasin du lot (premier utilisateur actif qui le gère), sinon vide."""
+        self.ensure_one()
+        if not self.waste_store:
+            return self.env["res.users"]
+        groupe = self.env.ref("lot_waste_risk.group_waste_store_manager")
+        return self.env["res.users"].sudo().search([
+            ("waste_warehouse_ids.code", "=", self.waste_store),
+            ("groups_id", "in", groupe.id),
+            ("active", "=", True),
+        ], order="id", limit=1)
+
     def _create_discount_activities(self):
         """Crée une activité « Appliquer la remise » pour chaque lot à risque élevé.
 
@@ -56,7 +68,7 @@ class StockLot(models.Model):
             (ouvertes - identiques).unlink()
             if identiques:
                 continue
-            responsable = lot.product_id.responsible_id or admin
+            responsable = lot._waste_store_manager() or lot.product_id.responsible_id or admin
             lot.activity_schedule(
                 "mail.mail_activity_data_todo",
                 summary=resume,
